@@ -140,7 +140,7 @@ compass quick-fix finish: 'fix-token-message' checked. Nothing is committed.
   green    : the tests pass on the working tree
   scenarios: TRC-001
   files    : 3 traced from git
-next: stop and ask the person to type /compass:approve 1 (the ship approval). Nothing else to run until then. After the approval, run the same finish again: it commits.
+next: stop and ask the person to type /compass:approve (the ship approval). Nothing else to run until then. After the approval, run the same finish again: it commits.
 ```
 
 In that one call `finish`:
@@ -183,7 +183,7 @@ A person gives the ship approval. The agent cannot give it
 ([safety contract](safety-contract.md)). You read the change and type:
 
 ```text
-/compass:approve 1
+/compass:approve
 ```
 
 The session runs the same `finish` again, and it commits:
@@ -244,7 +244,7 @@ compass quick-fix finish: 'fix-token-message' checked and committed.
   commit   : 38b13f0 "Add a hint to the invalid-token response (#42)" by Dana Lee, on branch fix-token-message
   committed: 11 file(s): 2 of the change, 9 of the record (.compass/ and docs/compass/, as intended)
   tree     : working tree clean
-next: stop: the change differs from the one approved. Ask the person to type /compass:approve 2 (the ship approval). Nothing else to run now.
+next: stop: the change differs from the one approved. Ask the person to type /compass:approve (the ship approval). Nothing else to run now.
 ```
 
 The change now differs from the one you approved, so `compass check` fails
@@ -260,7 +260,7 @@ FAIL ship-approval-present: EV-SHIP-APPROVAL-1 was given for an earlier state of
      fix: Run `compass issue link set --pr <n>` once merged, or `compass evidence request --ship`.
 ```
 
-After `/compass:approve 2`, `compass check` passes again. The first approval
+After `/compass:approve`, `compass check` passes again. The first approval
 stays on record. The next commit that holds the record carries the new one.
 
 ## 6. Check the trail

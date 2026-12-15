@@ -64,6 +64,9 @@ SHOWN_FIELDS = ("number", "issue", "generation", "form", "value", "scope", "labe
                 "document_digest", "requested_at", "nonce")
 #: Set by an adapter whose host has no person-only approval event.
 CHANNEL_ENV = "COMPASS_APPROVAL_CHANNEL"
+#: On a `ship` request: the guardrail whose sign-off the same approval gives
+#: (ADR-100). Only `compass quick-fix finish` writes it, and only `G5`.
+SIGNOFF = "signoff"
 
 
 def folder(task_dir, which=PENDING):
@@ -162,6 +165,8 @@ def digest(request):
         shown.update(spec=request.get("spec"), spec_sha256=request.get("spec_sha256"))
     if approval_records.CHANGE_KEY in request:
         shown[approval_records.CHANGE_KEY] = request[approval_records.CHANGE_KEY]
+    if request.get(SIGNOFF):
+        shown[SIGNOFF] = request[SIGNOFF]
     return hashlib.sha256(json.dumps(shown, sort_keys=True, default=str)
                           .encode("utf-8")).hexdigest()
 
@@ -189,6 +194,9 @@ def subject_text(request):
     if form == "waiver":
         check = clean((request.get("waiver") or {}).get("check"))
         return f"waiver {value} of check '{check}' on this issue only"
+    if form == "ship" and request.get(SIGNOFF):
+        return (f"the ship approval and the guardrail 5 sign-off (irreversible work) of "
+                f"the change of issue {request.get('issue')}")
     if form == "ship":
         return f"the ship approval of the change of issue {request.get('issue')}"
     return "the decisions taken for you"
@@ -229,10 +237,50 @@ def same_number_elsewhere(task_dir, number, timeout=5):
     return False
 
 
-def shown_text(request, issue_form=False):
+def alone(task_dir, timeout=5):
+    """True when the issue holds exactly one pending request and the current
+    issue of no other worktree holds any, so `/compass:approve` with no number
+    names it (ADR-100)."""
+    from compass_pkg import worktree_lookup
+    if len(pending(task_dir)) != 1:
+        return False
+    project = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(task_dir))))
+    listing = worktree_lookup.list_worktrees(project, timeout=timeout)
+    here = os.path.realpath(project)
+    for tree in listing.trees:
+        if os.path.realpath(tree.project) == here:
+            continue
+        other = _pointer_issue(tree.project)
+        if other and pending(other):
+            return False
+    return True
+
+
+def commands(task_dir, request):
+    """`(approve, reject)`: the two commands that answer `request`, as the
+    person types them. With one request pending they carry no number; else the
+    number, and the issue when another worktree holds the same number."""
+    if alone(task_dir):
+        return "/compass:approve", "/compass:reject <reason>"
+    number = request["number"]
+    flag = (f" --issue {request['issue']}"
+            if same_number_elsewhere(task_dir, number) else "")
+    return f"/compass:approve {number}{flag}", f"/compass:reject {number} <reason>{flag}"
+
+
+def asks(task_dir, waiting):
+    """The words that ask for each waiting approval: `waiting` is `[(number,
+    what)]`. One request pending is asked for with no number."""
+    if len(waiting) == 1 and alone(task_dir):
+        return f"/compass:approve ({waiting[0][1]})"
+    return " and ".join(f"/compass:approve {number} ({what})" for number, what in waiting)
+
+
+def shown_text(request, issue_form=False, bare=False):
     """What Compass shows the person: the facts the CLI derived first, then
     the agent's words, marked as such. With `issue_form`, the commands name
-    the issue."""
+    the issue. With `bare`, the request is the only one pending, and the
+    commands carry no number."""
     labels = ", ".join(request.get("labels") or []) or "none"
     lines = [f"Compass: approval request {request['number']} - {subject_text(request)}",
              f"  issue {request.get('issue')}, generation {_generation(request)}, "
@@ -251,8 +299,11 @@ def shown_text(request, issue_form=False):
     flag = f" --issue {request.get('issue')}" if issue_form else ""
     if request.get("form") == "waiver":
         lines.append(f"  /compass:approve waiver {request.get('value')}{flag} also answers it.")
-    lines.append(f"  Type /compass:approve {request['number']}{flag} or /compass:reject "
-                 f"{request['number']} <reason>{flag}.")
+    if bare:
+        lines.append("  Type /compass:approve or /compass:reject <reason>.")
+    else:
+        lines.append(f"  Type /compass:approve {request['number']}{flag} or /compass:reject "
+                     f"{request['number']} <reason>{flag}.")
     return "\n".join(lines)
 
 
@@ -297,14 +348,16 @@ def stop_message(compass_dir, env):
             if request.get("shown_at") or request.get("issue") != slug:
                 continue
             shown.append(shown_text(mark_shown(task_dir, request),
-                                    same_number_elsewhere(task_dir, request["number"])))
+                                    same_number_elsewhere(task_dir, request["number"]),
+                                    bare=alone(task_dir)))
     return "\n".join(shown)
 
 
-def write(task_dir, form, value, scope):
+def write(task_dir, form, value, scope, signoff=None):
     """Write a pending request for the subject and return it. A pending
     request for the same subject closes as `replaced`. The caller has run the
-    refusals."""
+    refusals. `signoff` names the guardrail whose sign-off a `ship` request
+    also asks for (ADR-100)."""
     task, _ = load_manifest(task_dir)
     request = {"number": _next_number(task_dir),
                "issue": os.path.basename(os.path.normpath(task_dir)),
@@ -333,6 +386,8 @@ def write(task_dir, form, value, scope):
         # The state of the change the person is asked to approve (ADR-099
         # decision 6).
         request.update(approval_records.change_fields(task))
+    if signoff:
+        request[SIGNOFF] = signoff
     for old in pending(task_dir):
         if same_subject(old, request):
             close(task_dir, old, REPLACED, replaced_by=request["number"])
@@ -363,6 +418,15 @@ def _terminal_command(request):
     word, _ = launcher.terminal_command()
     return " ".join([word] + [w if w in ("<you>", "<role>") else shlex.quote(w)
                               for w in words])
+
+
+def terminal_commands(request):
+    """Every terminal command that answers `request`: two for a `ship` request
+    that also asks for a sign-off, the sign-off first."""
+    if request.get(SIGNOFF):
+        first = dict(request, form="guardrail", value=request[SIGNOFF])
+        return [_terminal_command(first), _terminal_command(request)]
+    return [_terminal_command(request)]
 
 
 def _next_form(args):
@@ -419,10 +483,9 @@ def cmd_evidence_request(args):
         tell = ("This host has no person-only approval event, so give the person this exact "
                 "command for their own terminal, with no `!` prefix, and stop:")
     else:
-        flag = (f" --issue {request['issue']}"
-                if same_number_elsewhere(task_dir, request["number"]) else "")
-        tell = (f"Ask the person to type /compass:approve {request['number']}{flag} or "
-                f"/compass:reject {request['number']} <reason>{flag}, and stop. Compass "
+        approve, reject = commands(task_dir, request)
+        tell = (f"Ask the person to type {approve} or "
+                f"{reject}, and stop. Compass "
                 f"shows them the request at the end of your turn; never record the "
                 f"approval yourself.")
     code = say(args, f"{VERB}: request {request['number']} written - {subject}.",

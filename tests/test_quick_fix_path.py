@@ -300,7 +300,7 @@ def test_finish_no_commit_ends_with_the_next_command(repo):
     last = finish.stdout.splitlines()[-1]
     # Nothing is committed and the ship approval is still owed, so the line asks
     # for the approval first (ADR-099).
-    assert last.startswith("next: stop and ask the person to type /compass:approve 1"), last
+    assert last.startswith("next: stop and ask the person to type /compass:approve ("), last
 
 
 def test_finish_no_commit_after_the_approval_names_ship_commit(repo):

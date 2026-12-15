@@ -14,6 +14,10 @@ before you read this. The person can name the request's issue with `--issue
 A waiver excuses one check on one issue. The hook records the approval only
 while the waiver names the check and the reason the request showed.
 
+With one request pending, `/compass:approve` needs no number. Where a change
+owes both the `G5` sign-off and the ship approval, one request asks for both
+and one typed approval records both.
+
 A request for the ship approval (`compass evidence request --ship`) is
 answered with `/compass:approve <n>`. It approves the change of the issue at
 ship, where no person other than the author approved its merged pull

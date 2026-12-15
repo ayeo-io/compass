@@ -151,7 +151,8 @@ def test_trc_d1(tmp_path, stage, checkpoint):
     assert f"the {stage} review" in flat, out
     for question in _questions(checkpoint):
         assert question in flat, (question, out)
-    assert "/compass:approve 2" in flat and "/compass:reject 2" in flat, out
+    # The one request pending is named with no number (ADR-100).
+    assert "/compass:approve or /compass:reject <reason>" in flat, out
 
 
 # --- `TRC-D2` ------------------------------------------------------------------------------

@@ -139,6 +139,7 @@ Rules:
 | [ADR-097](ADR-097-resident-text-stays-under-600-words-and-each-refusal-names-its-fix.md) | Resident text stays under 600 words and each refusal names its fix | accepted | with ADR-091, ADR-093 and ADR-094 |
 | [ADR-098](ADR-098-compass-migrate-moves-an-8x-project-and-the-legacy-readers-end.md) | Compass migrate moves an 8.x project and the legacy readers end | accepted | with ADR-088, ADR-092, ADR-094, ADR-096 and ADR-097 |
 | [ADR-099](ADR-099-compass-keeps-the-record-itself-and-a-change-takes-two-commands.md) | Compass keeps the record itself and a change takes two commands | accepted | with ADR-092, ADR-094, ADR-095 and ADR-096 |
+| [ADR-100](ADR-100-one-request-and-one-typed-approval-where-a-change-owes-two-approvals.md) | One request and one typed approval where a change owes two approvals | accepted | with ADR-068, ADR-095 and ADR-099 |
 
 ## Principle → ADR mapping
 

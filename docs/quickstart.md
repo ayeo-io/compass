@@ -222,7 +222,7 @@ check fails. Where a `require_evidence` rule adds evidence, `finish` writes
 its own record, prints one `next:` line for each added item, commits nothing
 and exits 1.
 
-You type `/compass:approve 1`. The session runs the same `finish` again, and
+You type `/compass:approve`. The session runs the same `finish` again, and
 it commits the code and the issue's record.
 
 - On the default branch, the commit goes on a new branch named after the

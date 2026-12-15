@@ -883,6 +883,11 @@ def test_d2_repairs_change_only_retired_names():
     per-case `###` headings gone): three repeated transcripts and the prose
     around them were cut.
 
+    One more was re-baselined by `one-approval-per-stop`:
+    `docs/safety-contract.md` (list_items 235 -> 237), gaining two bullets
+    under "How a person approves": the one request for both approvals, and
+    the command with no number (ADR-100).
+
     A NEW structural change to any of the 26 still fails.
     """
     import json

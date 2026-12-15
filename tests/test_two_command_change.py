@@ -265,10 +265,10 @@ def test_finish_commits_after_the_first_approval_and_not_before(repo):
     assert first.returncode == 0
     assert "Nothing is committed" in first.stdout and head(repo) == base
     assert first.stdout.splitlines()[-1].startswith(
-        "next: stop and ask the person to type /compass:approve 1 (the ship approval).")
+        "next: stop and ask the person to type /compass:approve (the ship approval).")
     # The same finish with no approval asks again and still commits nothing.
     again = finish(repo)
-    assert "/compass:approve 1 (the ship approval)" in again.stdout and head(repo) == base
+    assert "/compass:approve (the ship approval)" in again.stdout and head(repo) == base
     assert e2e.person_approves(repo) == [1]
     done = finish(repo)
     assert "checked and committed" in done.stdout, done.stdout
@@ -313,7 +313,7 @@ def test_a_change_after_the_approval_is_committed_and_asks_for_a_new_approval(ap
     assert "checked and committed" in lines[0]
     assert any("the tests fail on the base commit" in line for line in lines)
     assert lines[-1] == ("next: stop: the change differs from the one approved. Ask the person "
-                         "to type /compass:approve 2 (the ship approval). Nothing else to run "
+                         "to type /compass:approve (the ship approval). Nothing else to run "
                          "now.")
     assert head(repo) != before
     assert e2e.sh(["git", "log", "-1", "--format=%s"], repo).stdout.strip() \
@@ -352,7 +352,7 @@ def test_an_approval_before_the_first_finish_covers_no_code(repo):
     e2e.write_discount(repo)
     done = finish(repo)
     assert "Nothing is committed" in done.stdout, done.stdout
-    assert "/compass:approve 2 (the ship approval)" in done.stdout, done.stdout
+    assert "/compass:approve (the ship approval)" in done.stdout, done.stdout
 
 
 def _task(change, *evidence, **more):
@@ -431,17 +431,20 @@ def test_the_g5_check_fails_on_a_sign_off_of_an_earlier_state(status):
     assert _check_human_approval(task, TASK_DIR)[0] is True
 
 
-def test_a_labeled_change_asks_for_both_approvals_again(repo):
+def test_a_labeled_change_asks_for_both_approvals_in_one_request_again(repo):
     start(repo, "forget-user", "--labels", "personal-data")
     assert compass(repo, "evidence", "request", "--checkpoint", "specify").returncode == 0
     assert e2e.person_approves(repo) == [1]
     e2e.write_forget_user(repo)
     message = "Let a user be forgotten (#7)"
     first = finish(repo, message)
-    assert "/compass:approve 2 (the `G5` sign-off) and /compass:approve 3 (the ship approval)" \
+    # One request asks for both, and one answer gives both (ADR-100). It keeps
+    # its number here: the scenario request was answered at a terminal, which
+    # leaves it pending, so two requests are pending.
+    assert "/compass:approve 2 (the ship approval and the `G5` sign-off)" \
         in first.stdout, first.stdout
     assert "Nothing is committed" in first.stdout
-    assert e2e.person_approves(repo) == [2, 3]
+    assert e2e.person_approves(repo) == [2]
     assert "checked and committed" in finish(repo, message).stdout
     with (repo / "shop" / "users.py").open("a") as fh:
         fh.write("\n\ndef forget_all():\n    USERS.clear()\n")
@@ -452,10 +455,10 @@ def test_a_labeled_change_asks_for_both_approvals_again(repo):
     done = finish(repo, message)
     assert done.stdout.splitlines()[-1] == (
         "next: stop: the change differs from the one approved. Ask the person to type "
-        "/compass:approve 4 (the `G5` sign-off) and /compass:approve 5 (the ship approval). "
+        "/compass:approve 3 (the ship approval and the `G5` sign-off). "
         "Nothing else to run now.")
     assert check(repo, "forget-user")[1] == ["human-approval-present", "ship-approval-present"]
-    assert e2e.person_approves(repo) == [4, 5]
+    assert e2e.person_approves(repo) == [3]
     assert check(repo, "forget-user") == (0, [])
 
 

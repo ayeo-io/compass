@@ -145,6 +145,12 @@ in `signoff_labels`, or with critical risk.
   the agent asks with `compass evidence request`, the Stop hook shows the
   request in Compass's words, and a `UserPromptExpansion` hook records the
   typed command ([ADR-068]).
+- Where a change owes both the `G5` sign-off and the ship approval, `compass
+  quick-fix finish` writes one request that names both. One typed
+  `/compass:approve` writes both records, or neither ([ADR-100]). A ship
+  approval given alone never gives the sign-off.
+- With one request pending, `/compass:approve` needs no number. With more
+  than one, Compass names each request by its number.
 - At a terminal a person runs `compass evidence approve --guardrail` and the
   value `G5`, giving `--approver`, `--role` and `--scope`. On a host whose
   adapter has no person-only approval event, that is the only path.
@@ -1021,6 +1027,7 @@ project guardrails, provided they preserve this contract.
 [ADR-094]: https://github.com/ayeo-io/compass/blob/main/architecture/decisions/ADR-094-compass-runs-one-fixed-check-set.md
 [ADR-095]: https://github.com/ayeo-io/compass/blob/main/architecture/decisions/ADR-095-compass-reads-the-ship-approval-from-the-merged-pull-request.md
 [ADR-099]: https://github.com/ayeo-io/compass/blob/main/architecture/decisions/ADR-099-compass-keeps-the-record-itself-and-a-change-takes-two-commands.md
+[ADR-100]: https://github.com/ayeo-io/compass/blob/main/architecture/decisions/ADR-100-one-request-and-one-typed-approval-where-a-change-owes-two-approvals.md
 [guard-decision]: https://github.com/ayeo-io/compass/blob/main/governance/decisions/2026-10-19-the-approval-guard-judges-words-not-text.md
 [comment-decision]: https://github.com/ayeo-io/compass/blob/main/governance/decisions/2026-10-19-a-comment-only-edit-of-code-needs-no-failing-test.md
 [delivery-record]: https://github.com/ayeo-io/compass/blob/main/docs/delivery-record.md

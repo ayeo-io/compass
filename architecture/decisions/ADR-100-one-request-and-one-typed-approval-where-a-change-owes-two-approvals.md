@@ -11,7 +11,7 @@ superseded_by: ''
 
 A change with the label `auth`, `payments`, `personal-data` or `migrations`, or a label in the project's `signoff_labels`, owes two approvals when it is finished: the `G5` sign-off for irreversible work and the ship approval (ADR-095, ADR-099 decision 6). `compass quick-fix finish` wrote one request for each, at the same moment, for the same state of the change. The person typed `/compass:approve 2` and then `/compass:approve 3`.
 
-The two requests showed the person the same change and the same labels. The second typed command added no decision. In the recorded sdd-bench runs of 11 November 2026 every labeled change took three typed approvals: one for the scenarios and these two.
+The two requests showed the person the same change and the same labels. The second typed command added no decision. In the recorded sdd-bench runs of 11 November 2026 every labelled change took three typed approvals: one for the scenarios and these two.
 
 A bare `/compass:approve` already answers the one pending request. The lines Compass printed still named a number in every case.
 
@@ -33,13 +33,13 @@ A bare `/compass:approve` already answers the one pending request. The lines Com
 
 | Alternative | Why not |
 |---|---|
-| Let a ship approval clear guardrail `G5` | A ship approval given for an unlabeled reason, or read from a pull request review, would then sign off irreversible work that the approver was never shown as such. |
-| Drop the `G5` sign-off for a labeled change | Guardrail 5 is one of the five guardrails. The request for both keeps it and shows the labels. |
+| Let a ship approval clear guardrail `G5` | A ship approval given for an unlabelled reason, or read from a pull request review, would then sign off irreversible work that the approver was never shown as such. |
+| Drop the `G5` sign-off for a labelled change | Guardrail 5 is one of the five guardrails. The request for both keeps it and shows the labels. |
 | Keep two requests and accept `/compass:approve` for both | A bare command with two requests pending is refused, so that it never guesses. Answering two requests with one command would end that rule. |
 
 ## Consequences
 
-- A labeled change takes two typed approvals: the scenarios, then the finished change. An unlabeled change takes one, as before.
+- A labelled change takes two typed approvals: the scenarios, then the finished change. An unlabelled change takes one, as before.
 - A request for both is written by `finish` only. `compass evidence request --ship` and `compass evidence request --guardrail G5` each still ask for one.
 - A request answered at a terminal stays pending, as before. An issue with such a request has more than one pending, so its commands keep their numbers.
 - The agent instructions that say `/compass:approve <n>` stay. A number is still accepted.

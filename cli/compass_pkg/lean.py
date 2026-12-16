@@ -562,9 +562,13 @@ def specify_owed(task, task_dir):
     for request in approval_requests.pending(task_dir):
         if request.get("form") == "checkpoint" and request.get("value") == "specify":
             return (f"stop: the scenarios wait for the person's approval. Ask them to type "
-                    f"/compass:approve {request.get('number')}")
+                    f"{approval_requests.commands(task_dir, request)[0]}")
     return ("write the scenarios in acceptance-criteria.md, then compass evidence request "
             "--checkpoint specify, then stop for /compass:approve")
+
+
+#: What one request asks for when the change owes both (ADR-100).
+BOTH_APPROVALS = f"the ship approval and the `{GATE_G5}` sign-off"
 
 
 def request_owed_approvals(task_dir):
@@ -579,10 +583,14 @@ def request_owed_approvals(task_dir):
     owed = task.get("evidence_required") or []
     wanted = []
     if "human-approval" in owed and _check_human_approval(task, task_dir)[0] is not True:
-        wanted.append(("guardrail", GATE_G5, f"the `{GATE_G5}` sign-off"))
+        wanted.append(("guardrail", GATE_G5, f"the `{GATE_G5}` sign-off", None))
     if ship_approval.owed(task) and \
             ship_approval._check_ship_approval_present(task, task_dir)[0] is not True:
-        wanted.append(("ship", None, "the ship approval"))
+        wanted.append(("ship", None, "the ship approval", None))
+    if len(wanted) == 2:
+        # Both show the same change at the same moment, so the person is asked
+        # once and the one approval writes both records (ADR-100).
+        wanted = [("ship", None, BOTH_APPROVALS, GATE_G5)]
     waiting = []
     slug = os.path.basename(os.path.normpath(task_dir))
     labels = ", ".join((task.get("assessment") or {}).get("labels") or [])
@@ -592,19 +600,30 @@ def request_owed_approvals(task_dir):
                             + (f": {subject[0]}" if subject else ""))[:300]}
     now = approval_records.change_fields(task)
     with approvals.lock(task_dir):
-        for form, value, what in wanted:
+        for form, value, what, signoff in wanted:
             held = next((r for r in approval_requests.pending(task_dir)
                          if r.get("form") == form and r.get("value") == value
+                         and r.get(approval_requests.SIGNOFF) == signoff
                          and r.get(CHANGE_KEY) == now.get(CHANGE_KEY)), None)
             if held is None:
-                scope = scopes.get(form, "")
-                answer = approvals.Answer(form, value, approval_records.APPROVED, None, "",
-                                          scope)
-                refused = approvals.refusal(task_dir, answer)
-                if refused:
-                    raise CompassError(f"compass quick-fix finish: the request for {what} "
-                                       f"was refused: {refused}")
-                held = approval_requests.write(task_dir, form, value, scope)
+                scope = scopes["guardrail"] if signoff else scopes.get(form, "")
+                asked = [(form, value)] + ([("guardrail", signoff)] if signoff else [])
+                for one_form, one_value in asked:
+                    answer = approvals.Answer(one_form, one_value, approval_records.APPROVED,
+                                              None, "", scope)
+                    refused = approvals.refusal(task_dir, answer)
+                    if refused:
+                        raise CompassError(f"compass quick-fix finish: the request for "
+                                           f"{what} was refused: {refused}")
+                held = approval_requests.write(task_dir, form, value, scope, signoff=signoff)
+                # A request for one of the two, written for an earlier state
+                # or before the other approval was given, no longer asks for
+                # what is owed.
+                for old in approval_requests.pending(task_dir):
+                    if old.get("number") != held.get("number") and \
+                            old.get("form") in ("ship", "guardrail"):
+                        approval_requests.close(task_dir, old, approval_requests.REPLACED,
+                                                replaced_by=held.get("number"))
             waiting.append((held.get("number"), what))
     return waiting
 

@@ -205,12 +205,13 @@ def _request(task, number, form, value=None):
         {"number": number, "form": form, "value": value, "issue": SLUG}, sort_keys=False))
 
 
-def test_a_pending_scenario_approval_request_is_named_by_its_number(tmp_path):
+def test_a_pending_scenario_approval_request_is_named_with_no_number(tmp_path):
+    """It is the one request pending, so the command needs no number (ADR-100)."""
     task = _path_issue(tmp_path, evidence=LIGHT + ["scenario-approval"], scenarios=[SCENARIO])
     _request(task, 1, "checkpoint", "specify")
     assert next_step.next_command(_load(task), str(task)) == (
         "stop: the scenarios wait for the person's approval. Ask them to type "
-        "/compass:approve 1")
+        "/compass:approve")
 
 
 def test_a_pending_ship_approval_request_says_to_stop_and_run_finish_again(tmp_path):
@@ -218,7 +219,7 @@ def test_a_pending_ship_approval_request_says_to_stop_and_run_finish_again(tmp_p
                        reds=["TRC-001"], greens=["TRC-001"], gates_pass=True)
     _request(task, 1, "ship")
     assert next_step.next_command(_load(task), str(task)) == (
-        "stop and ask the person to type /compass:approve 1 (the ship approval). After the "
+        "stop and ask the person to type /compass:approve (the ship approval). After the "
         "approval, run the same finish again: it commits")
 
 

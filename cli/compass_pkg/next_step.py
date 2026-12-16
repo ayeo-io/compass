@@ -184,7 +184,8 @@ def _record_path(task, task_dir, done=None):
         return f"compass evidence request --checkpoint {stage}, then stop for /compass:approve"
     waiting = _waiting_approvals(task, task_dir) if task_dir else []
     if waiting:
-        asks = " and ".join(f"/compass:approve {n} ({what})" for n, what in waiting)
+        from compass_pkg import approval_requests
+        asks = approval_requests.asks(task_dir, waiting)
         if lean.first_approvals_given(task, task_dir):
             # The change differs from the one approved, and finish committed it.
             return f"stop and ask the person to type {asks}. Nothing else to run now"
@@ -209,9 +210,16 @@ def _waiting_approvals(task, task_dir):
     if not ship_approval.owed(task) or \
             ship_approval._check_ship_approval_present(task, task_dir)[0] is True:
         subjects.pop(("ship", None))
-    return [(r.get("number"), subjects[(r.get("form"), r.get("value"))])
-            for r in approval_requests.pending(task_dir)
-            if (r.get("form"), r.get("value")) in subjects]
+    waiting = []
+    for r in approval_requests.pending(task_dir):
+        key = (r.get("form"), r.get("value"))
+        if key not in subjects:
+            continue
+        # One request can ask for both (ADR-100).
+        both = r.get(approval_requests.SIGNOFF) and ("guardrail", GATE_G5) in subjects
+        from compass_pkg import lean
+        waiting.append((r.get("number"), lean.BOTH_APPROVALS if both else subjects[key]))
+    return waiting
 
 
 def ship_approval_command(task, task_dir):
@@ -232,7 +240,8 @@ def ship_approval_command(task, task_dir):
     if waiting:
         # `compass quick-fix finish` asked already: the change differs from the
         # one approved (ADR-099 decision 6).
-        asks = " and ".join(f"/compass:approve {n} ({what})" for n, what in waiting)
+        from compass_pkg import approval_requests
+        asks = approval_requests.asks(task_dir, waiting)
         return f"stop and ask the person to type {asks}. Nothing else to run now"
     typed = "compass evidence request --ship, then stop for /compass:approve"
     pr = task.get("pull_request") if isinstance(task.get("pull_request"), dict) else {}

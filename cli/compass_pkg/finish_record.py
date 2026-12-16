@@ -365,15 +365,16 @@ def finish_record(args, task_dir, slug, command, owed_out=None):
     if no_request:
         from compass_pkg import request_link
         print(f"  request  : not recorded - `{request_link.command(task_dir)}`")
-    asks = " and ".join(f"/compass:approve {number} ({what})" for number, what in waiting)
     from compass_pkg import approval_requests
+    asks = approval_requests.asks(task_dir, waiting)
     terminal = os.environ.get(approval_requests.CHANNEL_ENV) == "terminal"
     if terminal and waiting:
         # This host has no person-only approval event: the person runs the
         # command in their own terminal.
         held = {r.get("number"): r for r in approval_requests.pending(task_dir)}
         for number, _what in waiting:
-            print("  approve  : " + approval_requests._terminal_command(held[number]))
+            for command in approval_requests.terminal_commands(held[number]):
+                print("  approve  : " + command)
         asks = "each `approve :` command above in their own terminal"
     if committed:
         for line in lean.commit_report(project_root, branch_note):

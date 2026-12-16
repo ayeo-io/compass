@@ -202,7 +202,7 @@ def test_finish_no_commit_names_ship_commit_once_the_ship_approval_is_given(tmp_
             "--release-note", "f returns 2", *WHERE, "--", *_pytest()]
     first = _ok(root, *argv)
     assert first.stdout.splitlines()[-1].startswith("next: stop and ask the person to type "
-                                                    "/compass:approve 1 (the ship approval)")
+                                                    "/compass:approve (the ship approval)")
     assert e2e.person_approves(root) == [1]
     done = _ok(root, *argv)
     assert done.stdout.splitlines()[-1] == (

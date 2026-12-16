@@ -820,15 +820,27 @@ def _approve(session, request, where=""):
         _waiver_changed(session, request)
     if request.get("form") == "checkpoint" and "spec_sha256" in request:
         _spec_changed(session, request)
-    answer = approvals.Answer(request["form"], request.get("value"),
-                              approval_records.APPROVED, session.approver, session.role,
-                              request.get("scope") or "", provenance(session, request))
-    done = approvals.record(session.task_dir, answer)
+    answers = [approvals.Answer(request["form"], request.get("value"),
+                                approval_records.APPROVED, session.approver, session.role,
+                                request.get("scope") or "", provenance(session, request))]
+    if request.get(approval_requests.SIGNOFF):
+        # One request for both approvals (ADR-100): the sign-off first, then
+        # the ship approval, each the record its own form writes.
+        import dataclasses
+        answers.insert(0, dataclasses.replace(
+            answers[0], form="guardrail", value=request[approval_requests.SIGNOFF]))
+    # Every refusal runs before the first write, so both records are
+    # written or neither.
+    for answer in answers:
+        approvals.record(session.task_dir, answer, save=False)
+    evidence_ids = []
+    for answer in answers:
+        evidence_ids += approvals.record(session.task_dir, answer).evidence_ids
     approval_requests.close(session.task_dir, request, approval_requests.APPROVED,
-                            evidence=done.evidence_ids, prompt_id=session.prompt_id,
+                            evidence=evidence_ids, prompt_id=session.prompt_id,
                             session_id=session.session_id)
     subject = approval_requests.subject_text(request)
-    ids = ", ".join(done.evidence_ids)
+    ids = ", ".join(evidence_ids)
     return HookResult(
         False,
         f"Compass: recorded {ids} - {subject} approved by {session.approver} "

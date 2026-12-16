@@ -90,6 +90,38 @@ class Agent:
         return done.stdout
 
 
+def _approve_at_terminal(repo, request, form, value):
+    """Run one `compass evidence approve` on a pseudo-terminal."""
+    argv = [COMPASS, "evidence", "approve", "--issue", str(request["issue"])]
+    argv += [f"--{form}"] if form in ("decisions", "ship") else [f"--{form}", str(value)]
+    argv += ["--approver", APPROVER, "--role", "owner"]
+    if request.get("scope"):
+        argv += ["--scope", str(request["scope"])]
+    pid, fd = pty.fork()
+    if pid == 0:
+        try:
+            os.chdir(repo)
+            os.execve(argv[0], argv, ENV)
+        finally:
+            os._exit(127)
+    out = b""
+    while True:
+        try:
+            chunk = os.read(fd, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        out += chunk
+    os.close(fd)
+    code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+    first = out.decode("utf-8", "replace").strip().splitlines()[:1]
+    print(f"  [person] approves request {request['number']} ({form}"
+          f"{' ' + str(value) if value else ''}): exit {code} {first[0] if first else ''}")
+    if code != 0:
+        sys.exit("FAILED: the person's approval was refused\n" + out.decode())
+
+
 def person_approves(repo):
     """The person at a terminal: answer each pending request, on a pseudo-terminal."""
     answered = []
@@ -98,35 +130,13 @@ def person_approves(repo):
         marker = path.with_suffix(".answered")
         if marker.exists():
             continue
-        form, value = request["form"], request.get("value")
-        argv = [COMPASS, "evidence", "approve", "--issue", str(request["issue"])]
-        argv += [f"--{form}"] if form in ("decisions", "ship") else [f"--{form}", str(value)]
-        argv += ["--approver", APPROVER, "--role", "owner"]
-        if request.get("scope"):
-            argv += ["--scope", str(request["scope"])]
-        pid, fd = pty.fork()
-        if pid == 0:
-            try:
-                os.chdir(repo)
-                os.execve(argv[0], argv, ENV)
-            finally:
-                os._exit(127)
-        out = b""
-        while True:
-            try:
-                chunk = os.read(fd, 4096)
-            except OSError:
-                break
-            if not chunk:
-                break
-            out += chunk
-        os.close(fd)
-        code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
-        first = out.decode("utf-8", "replace").strip().splitlines()[:1]
-        print(f"  [person] approves request {request['number']} ({form}"
-              f"{' ' + str(value) if value else ''}): exit {code} {first[0] if first else ''}")
-        if code != 0:
-            sys.exit("FAILED: the person's approval was refused\n" + out.decode())
+        # A request for both approvals is answered at a terminal with two
+        # commands, the sign-off first (ADR-100).
+        subjects = [(request["form"], request.get("value"))]
+        if request.get("signoff"):
+            subjects.insert(0, ("guardrail", request["signoff"]))
+        for form, value in subjects:
+            _approve_at_terminal(repo, request, form, value)
         marker.write_text("answered\n", encoding="utf-8")
         answered.append(request["number"])
     return answered
@@ -289,8 +299,9 @@ def reapprove(repo, slug, checks):
     if before.returncode == 0 or failed != list(checks):
         sys.exit("FAILED: compass check did not fail on the approval of an earlier state\n"
                  + before.stdout[-1500:])
-    if len(person_approves(repo)) != len(checks):
-        sys.exit("FAILED: the person was not asked once for each approval")
+    # One request asks for every approval the new state owes (ADR-100).
+    if len(person_approves(repo)) != 1:
+        sys.exit("FAILED: the person was not asked once for the new state")
     after = sh([COMPASS, "check", "--issue", slug], repo, check=False)
     print(f"  [check] after the person approved the new state: exit {after.returncode}")
     if after.returncode != 0:
